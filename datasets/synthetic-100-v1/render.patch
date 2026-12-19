@@ -1,0 +1,70 @@
+--- a/gen.py
++++ b/gen.py
+@@ -104,7 +104,11 @@
+         c = local(M, 0, 0, s * (depth / 2 + 0.002))
+         kit.tag(cyl(r * 0.995, 0.003, c, rot, head if (s > 0 or top_head) else head, 64), iid)
+         c = local(M, 0, 0, s * (depth / 2 - 0.004))
+-        kit.tag(cyl(r + 0.006, 0.022, c, rot, chrome, 64), iid)
++        bpy.ops.mesh.primitive_torus_add(major_segments=64, minor_segments=8,
++            major_radius=r + 0.001, minor_radius=0.006, location=c, rotation=rot)
++        hoop = bpy.context.active_object
++        hoop.data.materials.append(chrome)
++        kit.tag(hoop, iid)
+     nl = R.choice([6, 8, 10]) if r > 0.14 else 6
+     for i in range(nl):  # lugs
+         a = 2 * math.pi * i / nl
+@@ -131,7 +135,7 @@
+         dx, dy = base_r * math.cos(a), base_r * math.sin(a)
+         L = math.hypot(base_r, 0.25)
+         ang = math.atan2(base_r, 0.25)
+-        cyl(0.008, L, (x + dx / 2, y + dy / 2, 0.125), (0, ang, a), chrome, 8)
++        cyl(0.008, L, (x + dx / 2, y + dy / 2, 0.125), (0, -ang, a), chrome, 8)
+ 
+ # ---------------------------------------------------------------- scene
+ def clear():
+@@ -211,10 +215,10 @@
+     # rack toms on kick mount
+     ntom = R.choice([1, 2, 2, 2])
+     sizes = sorted(R.sample([8, 10, 12, 13], ntom)) if ntom == 2 else [R.choice([12, 12, 13])]
+-    xs = [-0.12, 0.12] if ntom == 2 else [0.0]
++    xs = [-0.168, 0.168] if ntom == 2 else [0.0]
+     for i, (sz_, x) in enumerate(zip(sizes, xs)):
+         r = sz_ * IN / 2; d = R.uniform(7, 10) * IN
+-        c = (sx * (x * (1 + J(0.3)) - 0.02), ky - 0.05 + J(0.04), 2 * kr + 0.03 + d / 2 + R.uniform(0.07, 0.15))
++        c = (sx * (x * (1 + J(0.045)) - 0.02), ky - 0.05 + J(0.04), 2 * kr + 0.03 + d / 2 + R.uniform(0.07, 0.15))
+         rot = (R.uniform(0.25, 0.55), sx * (0.15 if x < 0 else -0.15) * R.uniform(0, 1.5), 0)
+         drum(kit, "rack_tom", f"rack_tom_{i+1}", c, rot, r, d, shell, head, chrome, R)
+         cyl(0.012, 0.12, (c[0] * 0.6, c[1] + 0.05, 2 * kr + 0.06), (0, 0, 0), chrome, 8)
+@@ -224,7 +228,7 @@
+     for i in range(nft):
+         r = (R.choice([14, 16, 16]) if i == 0 else 16) * IN / 2; d = R.uniform(13, 16) * IN
+         h = R.uniform(0.5, 0.62)
+-        c = (sx * (0.45 + 0.35 * i + J(0.06)), 0.32 + 0.2 * i + J(0.05), h - d / 2)
++        c = (sx * (0.45 + 0.445 * i + J(0.06)), 0.32 + 0.2 * i + J(0.05), h - d / 2)
+         drum(kit, "floor_tom", f"floor_tom_{i+1}", c, (R.uniform(-0.1, 0.05), sx * R.uniform(-0.12, 0.02), 0), r, d, shell, head, chrome, R)
+         for k in range(3):
+             a = 2.4 + k * 2.094
+@@ -477,8 +481,9 @@
+     sc.render.engine = "CYCLES"
+     sc.cycles.device = "CPU"
+     sc.cycles.samples = samples
++    sc.cycles.sample_clamp_indirect = 3.0
+     sc.cycles.use_adaptive_sampling = True
+-    sc.cycles.use_denoising = True
++    sc.cycles.use_denoising = False
+     sc.cycles.max_bounces = 4
+     sc.cycles.diffuse_bounces = 2; sc.cycles.glossy_bounces = 2; sc.cycles.transparent_max_bounces = 2
+     sc.render.resolution_x, sc.render.resolution_y = res
+@@ -532,12 +537,10 @@
+                 sids.append(place_drummer(kit, Rv, sids, pov=(cname == "drummer_pov")))
+             lights = set_lights(Rv)
+             sc = bpy.context.scene
+-            sc.render.image_settings.media_type = "IMAGE"
+             sc.render.image_settings.file_format = "JPEG"; sc.render.image_settings.quality = 92
+             bpy.ops.render.render()
+             img = bpy.data.images["Render Result"]
+             img.save_render(f"{a.out}/img/{id_}.jpg")
+-            sc.render.image_settings.media_type = "MULTI_LAYER_IMAGE"
+             sc.render.image_settings.file_format = "OPEN_EXR_MULTILAYER"
+             sc.render.image_settings.color_depth = "16"
+             img.save_render(f"{a.out}/raw/{id_}.exr")

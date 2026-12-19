@@ -1,0 +1,41 @@
+{
+ "train": {
+  "images": 100,
+  "empty": 0,
+  "kick_drum": 100,
+  "snare_drum": 100,
+  "rack_tom": 177,
+  "floor_tom": 118,
+  "hi_hat": 97,
+  "ride_cymbal": 100,
+  "crash_cymbal": 108,
+  "drumstick": 142,
+  "drummer": 86
+ },
+ "val": {
+  "images": 0,
+  "empty": 0,
+  "kick_drum": 0,
+  "snare_drum": 0,
+  "rack_tom": 0,
+  "floor_tom": 0,
+  "hi_hat": 0,
+  "ride_cymbal": 0,
+  "crash_cymbal": 0,
+  "drumstick": 0,
+  "drummer": 0
+ },
+ "test": {
+  "images": 0,
+  "empty": 0,
+  "kick_drum": 0,
+  "snare_drum": 0,
+  "rack_tom": 0,
+  "floor_tom": 0,
+  "hi_hat": 0,
+  "ride_cymbal": 0,
+  "crash_cymbal": 0,
+  "drumstick": 0,
+  "drummer": 0
+ }
+}
