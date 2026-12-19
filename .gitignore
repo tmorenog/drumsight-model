@@ -1,0 +1,8 @@
+# generated data and training outputs (large; publish models as releases)
+renders/
+dataset/
+mediapipe/
+overlays/
+exported/
+*.tflite
+__pycache__/

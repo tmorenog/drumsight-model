@@ -1,0 +1,101 @@
+# drumsight-model — kit detector training for DrumSight
+
+Builds the models used by the DrumSight web app.
+This repo is not part of the app: the app only receives the finished model file.
+
+`gen.py` procedurally renders drum kits (with a mannequin drummer and sticks) in Blender and
+converts the renders into a COCO-format dataset for instrument segmentation, stick
+keypoints / stroke state, and kit-layout descriptions.
+
+## Requirements
+- Python 3.11+ with `bpy` (Blender as a module; tested with 5.3), `numpy`, `OpenEXR`,
+  `pycocotools`, `opencv-python`
+- `pip install -r requirements.txt` (run all commands from the repo root)
+- CPU rendering takes about 6 s per 640×360 image on 2 cores; a GPU is much faster
+  (set `sc.cycles.device = "GPU"` in `setup_render`).
+
+## 1. Render
+```
+python3 gen.py --out renders --kits 500 --views 4 --seed 1
+```
+Each kit is a new random kit and room; each view has a new camera, lighting, drummer
+pose and sticks. Re-running with the same arguments skips images already rendered, so
+long runs can be resumed. To run in parallel, give each process a different `--start`:
+`--start 0 --kits 250` and `--start 250 --kits 250`.
+
+Output per image: `img/<id>.jpg`, `raw/<id>.exr` (object-index pass = instance masks),
+`raw/<id>.json` (instances, 3D positions, stick keypoints, scene info).
+
+## 2. Convert to a dataset
+```
+python3 tools/to_coco.py renders dataset
+```
+Writes `dataset/{train,val,test}.json` (COCO instances with RLE masks),
+`dataset/{split}_layout.jsonl` (one text description of the kit per image) and
+`dataset/stats.json`. Splits are made **per kit** (80/10/10) so the same kit never
+appears in both training and test data.
+
+Classes: kick_drum, snare_drum, rack_tom, floor_tom, hi_hat, ride_cymbal,
+crash_cymbal, drumstick, drummer.
+
+Extra annotation fields:
+- drumstick: `keypoints` = [butt x, y, v, tip x, y, v] (COCO visibility 0/1/2),
+  `hand` (drummer's physical left/right), `lead_hand`, `motion` (strike / raised),
+  `target` (instrument being struck or aimed at)
+- hi_hat: `hi_hat_state` (open / closed)
+- image: `camera` preset, `left_handed_layout`, `kit`
+
+## 3. Check labels
+```
+python3 tools/overlay.py dataset train overlays 20
+```
+Generated folders (`renders/`, `dataset/`, `mediapipe/`, `overlays/`) are git-ignored.
+
+## Using it in DrumSight
+DrumSight runs analysis in the browser with `@mediapipe/tasks-vision`, so the
+simplest path is a MediaPipe Object Detector model for the kit:
+
+1. Export boxes in Model Maker's folder layout (instrument classes only):
+   ```
+   python3 tools/export_mediapipe.py dataset mediapipe
+   ```
+   This writes `mediapipe/{train,val,test}/data/*.jpg` + `labels.json`.
+2. Train with MediaPipe Model Maker (Python, TensorFlow; a Colab GPU is fine):
+   ```python
+   from mediapipe_model_maker import object_detector
+   train = object_detector.Dataset.from_coco_folder("mediapipe/train", cache_dir="/tmp/od/train")
+   val = object_detector.Dataset.from_coco_folder("mediapipe/val", cache_dir="/tmp/od/val")
+   opts = object_detector.ObjectDetectorOptions(
+       supported_model=object_detector.SupportedModels.MOBILENET_MULTI_AVG,
+       hparams=object_detector.HParams(export_dir="exported", epochs=30))
+   model = object_detector.ObjectDetector.create(train_data=train, validation_data=val, options=opts)
+   model.export_model()   # exported/model.tflite
+   ```
+3. Test on hand-labelled real frames. If it is good enough, publish it as a GitHub
+   release of this repo (e.g. `kit-detector-v1`, attaching `model.tflite`) with the
+   training data version and real-frame scores in the release notes.
+4. In DrumSight, commit the file as `public/vision/kit-detector-v1.tflite` (served
+   next to `pose.task`) and load it
+   with `ObjectDetector.createFromOptions` from the same tasks-vision bundle the pose
+   worker uses. Each detection's box and label can pre-fill a kit region (an ellipse
+   inscribed in the box) that the user confirms, replacing the rim-suggestion scan.
+
+Stick tips and stroke state need a keypoint model (the `drumstick` keypoints and
+`motion` labels in the COCO files); that is a later step, after the kit detector is
+measured on real clips.
+
+## Using it in general
+- **Instrument detector**: train any COCO instance-segmentation model (YOLO-seg,
+  Mask R-CNN, RT-DETR) on `train.json`; pretrain on synthetic, fine-tune on real frames.
+- **Strokes**: track stick tips across video frames; a hit is a downward tip motion
+  that reverses inside an instrument mask. `motion`/`target` labels train a per-frame
+  stroke-state head.
+- **Layout knowledge**: `*_layout.jsonl` pairs images with kit descriptions for
+  vision-language model fine-tuning.
+- **Testing**: report accuracy on hand-labelled real video frames, never only on
+  the synthetic test split.
+
+## Known limits
+Simplified geometry (no logos, mics, splash/china/cowbell, electronic kits), mannequin
+drummer, no motion blur or video compression. Add these over time; measure on real
+frames to see which gaps matter.

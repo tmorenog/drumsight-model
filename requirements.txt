@@ -1,0 +1,5 @@
+bpy
+numpy
+OpenEXR
+pycocotools
+opencv-python
