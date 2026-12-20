@@ -1,0 +1,11 @@
+# Qwen data pipeline (GPU, e.g. RunPod). Install torch matching the pod's CUDA
+# from the RunPod base image; the versions below are known-good minimums.
+torch>=2.4
+transformers>=4.57          # Qwen3-VL support
+accelerate>=0.34
+diffusers>=0.35             # Qwen-Image pipeline
+pillow
+numpy
+pycocotools
+opencv-python-headless      # for tools/overlay.py
+einops

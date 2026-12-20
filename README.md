@@ -7,6 +7,11 @@ This repo is not part of the app: the app only receives the finished model file.
 converts the renders into a COCO-format dataset for instrument segmentation, stick
 keypoints / stroke state, and kit-layout descriptions.
 
+There is also a generative alternative in [`qwen/`](qwen/): **Qwen-Image** synthesises
+drum-kit photos and **Qwen3-VL** detects the instruments, producing the same COCO format
+(boxes only — predicted, not ground truth). It needs a GPU; see `qwen/README.md` for the
+RunPod steps. Use whichever source fits; both feed `tools/overlay.py` and `tools/export_mediapipe.py`.
+
 ## Requirements
 - Python 3.11+ with `bpy` (Blender as a module; tested with 5.3), `numpy`, `OpenEXR`,
   `pycocotools`, `opencv-python`
