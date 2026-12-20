@@ -36,7 +36,9 @@ Writes `dataset/{train,val,test}.json` (COCO instances with RLE masks),
 appears in both training and test data.
 
 Classes: kick_drum, snare_drum, rack_tom, floor_tom, hi_hat, ride_cymbal,
-crash_cymbal, drumstick, drummer.
+crash_cymbal, drumstick, drummer, kick_pedal, hi_hat_pedal.
+
+New renders include kick pedal (COCO ID 10, including beater) and hi-hat pedal (ID 11). Masks describe visible hardware only. The original synthetic-100-v1 has no pedal labels. Static masks do not indicate a press.
 
 Extra annotation fields:
 - drumstick: `keypoints` = [butt x, y, v, tip x, y, v] (COCO visibility 0/1/2),

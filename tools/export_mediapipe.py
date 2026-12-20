@@ -4,13 +4,13 @@ data/ (images) and labels.json (boxes only).
 
 Usage: python3 tools/export_mediapipe.py DATASET_DIR OUT_DIR [--classes kick_drum snare_drum ...]
 
-By default only the seven instrument classes are kept: thin diagonal objects
+By default only the instrument and pedal classes are kept: thin diagonal objects
 (sticks) and the drummer are poor fits for a box detector and are handled by
 pose / keypoint models instead.
 """
 import argparse, json, os, shutil
 
-INSTRUMENTS = ["kick_drum", "snare_drum", "rack_tom", "floor_tom", "hi_hat", "ride_cymbal", "crash_cymbal"]
+INSTRUMENTS = ["kick_drum", "snare_drum", "rack_tom", "floor_tom", "hi_hat", "ride_cymbal", "crash_cymbal", "kick_pedal", "hi_hat_pedal"]
 
 ap = argparse.ArgumentParser()
 ap.add_argument("dataset"); ap.add_argument("out")

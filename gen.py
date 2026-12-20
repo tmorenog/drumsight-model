@@ -196,7 +196,6 @@ def build_kit(R, lefty):
         kit.tag(cyl(0.05, 0.006, (sx * kr * 0.45, ky + kd / 2 + 0.007, kr * 0.75), (math.pi / 2, 0, 0), mat("hole", (0.01, 0.01, 0.01), 0, 0.9), 32), kick)
     for s in (-1, 1):  # spurs
         cyl(0.008, 0.35, (s * (kr + 0.05), ky + 0.1, 0.12), (0.3, s * 0.6, 0), chrome, 8)
-    cyl(0.04, 0.02, (0, ky - kd / 2 - 0.12, 0.02), (0, 0, 0), chrome, 16)  # pedal base
     kit.pedal = (0, ky - kd / 2 - 0.12, 0.02)
 
     # snare
@@ -274,6 +273,30 @@ def build_kit(R, lefty):
     kit.hh_side = "right" if hc[0] > 0 else "left"
     kit.arm = (R.uniform(0.28, 0.32), R.uniform(0.27, 0.31))   # upper arm, forearm-to-grip
     kit.leg = (R.uniform(0.42, 0.47), R.uniform(0.44, 0.49))   # thigh, shin
+    # Separate pedal assemblies from drum and cymbal masks.
+    rubber = mat("tread", (0.025, 0.025, 0.03), 0, 0.7)
+    for cat, anchor in [("kick_pedal", (0, ky-kd/2, 0)), ("hi_hat_pedal", (hc[0], hc[1], 0))]:
+        top = Vector(anchor) + Vector((0, -0.025, 0.07))
+        heel = Vector(kit.pedal if cat == "kick_pedal" else kit.hh_pedal)
+        heel.y -= 0.16 if cat == "kick_pedal" else 0.065
+        heel.z = 0.018
+        axis = top - heel
+        mid = (heel + top) / 2
+        rot = axis.to_track_quat("Y", "Z").to_euler()
+        pid = kit.new_instance(cat, cat, mid, rot, 0.052)
+        for width, length, z, material in [(0.105, axis.length, 0, chrome), (0.078, axis.length*.85, 0.009, rubber)]:
+            bpy.ops.mesh.primitive_cube_add(size=1, location=mid+Vector((0,0,z)), rotation=rot)
+            board = bpy.context.object
+            board.dimensions = (width, length, 0.012)
+            board.data.materials.append(material)
+            kit.tag(board, pid)
+        kit.tag(segment(top, Vector(anchor)+Vector((0,0,0.02)), 0.009, chrome), pid)
+        if cat == "kick_pedal":
+            pivot = top + Vector((0,-0.04,0.065))
+            tip = Vector((0, ky-kd/2-0.095, kr+0.03))
+            kit.tag(segment(top,pivot,0.018,chrome),pid)
+            kit.tag(segment(pivot,tip,0.005,chrome),pid)
+            kit.tag(ball(tip,0.026,head),pid)
     return kit
 
 # ---------------------------------------------------------------- sticks
@@ -423,6 +446,7 @@ CAM_PRESETS = [  # name, weight, azimuth range (deg, 90 = audience front), dista
     ("behind_high",    1, (-140, -40), (1.0, 2.0), (1.8, 2.6)),
     ("overhead",       1, (0, 360), (0.1, 0.5), (2.4, 3.0)),
     ("low_kick",       1, (75, 105), (1.0, 1.8), (0.25, 0.5)),
+    ("pedals",         3, (215, 325), (1.05, 1.4), (0.14, 0.38)),
 ]
 
 def set_camera(R, kit):
@@ -438,9 +462,15 @@ def set_camera(R, kit):
     if name == "drummer_pov":  # head-mounted camera at the drummer's eyes
         eye = kit.neck + Vector((R.uniform(-0.03, 0.03), 0.1, R.uniform(0.15, 0.2)))
         loc = eye; target = Vector((R.uniform(-.1, .1), R.uniform(0.6, 0.9), R.uniform(0.4, 0.7)))
+    if name == "pedals":
+        target = (Vector(kit.pedal) + Vector(kit.hh_pedal)) / 2
+        target.z = 0.14
+        loc = Vector((target.x + d * math.cos(a), target.y + d * math.sin(a), h))
     loc = inside_room(target, loc)
     cam_data = bpy.data.cameras.new("cam")
     cam_data.lens = R.uniform(16, 22) if name in ("drummer_pov", "overhead") else R.uniform(18, 45)
+    if name == "pedals":
+        cam_data.lens = R.uniform(20, 28)
     cam = bpy.data.objects.new("cam", cam_data)
     bpy.context.scene.collection.objects.link(cam)
     cam.location = loc

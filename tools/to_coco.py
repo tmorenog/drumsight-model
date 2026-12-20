@@ -16,7 +16,7 @@ from pycocotools import mask as mask_util
 
 IN = 0.0254
 CATS = ["kick_drum", "snare_drum", "rack_tom", "floor_tom",
-        "hi_hat", "ride_cymbal", "crash_cymbal", "drumstick", "drummer"]
+        "hi_hat", "ride_cymbal", "crash_cymbal", "drumstick", "drummer", "kick_pedal", "hi_hat_pedal"]
 CAT_ID = {c: i + 1 for i, c in enumerate(CATS)}
 NICE = {"kick_drum": "kick drum", "snare_drum": "snare", "rack_tom": "rack tom", "floor_tom": "floor tom",
         "hi_hat": "hi-hat", "ride_cymbal": "ride", "crash_cymbal": "crash", "drumstick": "drumstick", "drummer": "drummer"}
@@ -49,6 +49,9 @@ def layout_text(meta):
     lefty = meta["left_handed_layout"]
     lines = [f"{len(drums)}-piece kit, {'left' if lefty else 'right'}-handed layout, seen from {meta['camera'].replace('_', ' ')}."]
     for v in sorted(inst, key=lambda v: (CATS.index(v["category"]), v["name"])):
+        if v["category"].endswith("_pedal"):
+            lines.append("- " + v["category"].replace("_", " ") + " on " + side_word(v["centre"][0], lefty))
+            continue
         size = round(v["radius"] * 2 / IN)
         extra = ""
         if v["category"] == "hi_hat":
@@ -75,7 +78,7 @@ def main():
     coco = {s: dict(images=[], annotations=[], categories=[]) for s in ("train", "val", "test")}
     for s in coco:
         coco[s]["categories"] = [dict(id=CAT_ID[c], name=c, supercategory="cymbal" if "cymbal" in c or c == "hi_hat"
-                                      else ("stick" if c == "drumstick" else ("person" if c == "drummer" else "drum"))) for c in CATS]
+                                      else ("stick" if c == "drumstick" else ("person" if c == "drummer" else ("pedal" if c.endswith("_pedal") else "drum")))) for c in CATS]
         coco[s]["categories"][CATS.index("drumstick")].update(keypoints=["butt", "tip"], skeleton=[[1, 2]])
     layout = {s: [] for s in coco}
     stats = {s: dict(images=0, empty=0, **{c: 0 for c in CATS}) for s in coco}
