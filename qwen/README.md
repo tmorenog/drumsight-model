@@ -22,7 +22,19 @@ Blender path).
 ## Run it on RunPod
 
 Pick a GPU pod (A40 / A100 / L40S / 4090 — ~24 GB+ is comfortable for the 8B VL
-model and Qwen-Image) from a recent PyTorch template. Then:
+model and Qwen-Image) from a recent PyTorch template.
+
+**Quick way** — one script does setup + generate + label + previews:
+
+```bash
+git clone https://github.com/tmorenog/drumsight-model && cd drumsight-model
+KITS=200 SEED=1 bash qwen/runpod.sh
+```
+
+Override with env vars: `KITS`, `SEED`, `START` (sharding), `VL_MODEL`,
+`GEN_MODEL`, `DATASET`, `WORK`, `SPLIT`, `HF_HOME`. It is safe to re-run.
+
+**Manual way** — the same steps, if you want to run them yourself:
 
 ```bash
 # 1. get the code
