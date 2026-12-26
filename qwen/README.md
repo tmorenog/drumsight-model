@@ -1,5 +1,7 @@
 # Qwen data pipeline
 
+For the separate trained model and local inference, see the [Qwen3-VL vision adapter](detector/README.md).
+
 An alternative to the Blender renderer (`gen.py` + `tools/to_coco.py`): instead
 of ray-traced kits with exact object-index masks, this path uses **Qwen-Image**
 to synthesise drum-kit photos and **Qwen3-VL** to detect the instruments in them.

@@ -3,6 +3,7 @@
 | Goal | Start here |
 | --- | --- |
 | Inspect the labeled Blender images | [Synthetic 100](datasets/synthetic-100-v1/README.md) |
+| Fine-tune Qwen3-VL on labeled synthetic kits | [Vision adapter and inference](qwen/detector/README.md) |
 | Generate new images and predicted boxes with Qwen | [Qwen pipeline](qwen/README.md) |
 | Train the small browser model for [Analysis Studio](https://github.com/tmorenog/drumsight/tree/main/studio) | [Training script](tools/train_studio.py) |
 | Prepare a separate MediaPipe detector for the tracker | [MediaPipe export](#using-it-in-drumsight) |
