@@ -7,7 +7,7 @@
 | Train the small browser model for [Analysis Studio](https://github.com/tmorenog/drumsight/tree/main/studio) | [Training script](tools/train_studio.py) |
 | Prepare a separate MediaPipe detector for the tracker | [MediaPipe export](#using-it-in-drumsight) |
 
-## Small Studio model
+## Small model for both apps
 
 From this repository, install PyTorch, NumPy and Pillow in a Python environment. Run the following commands with the two repositories checked out side by side.
 
@@ -16,7 +16,24 @@ python3 tools/train_studio.py kit-model.json
 cp kit-model.json ../drumsight/studio/public/kit-model.json
 ```
 
-The script trains a seven-class detector from scratch on the bundled Blender images. Studio reads the exported JSON directly. Keep the label order and input dimensions in sync with Studio's `kit-model.js`. Evaluate with separate real sessions before relying on the results. The model only suggests instrument boxes. Hit detection runs separately.
+The command above trains a seven-class baseline on 100 Blender images. To reproduce the updated training split, use the additional 72 Blender kits below in a fresh directory. For the original render settings, see the generator at commit `d864beb`. Exact pixels may differ by Blender version.
+
+```sh
+python3 gen.py --out renders/train --start 20014 --kits 72 --views 1 --seed 512 --samples 8
+python3 tools/to_coco.py renders/train dataset/train --split 1 0 0
+python3 tools/train_studio.py kit-model.json --extra dataset/train
+cp kit-model.json ../drumsight/studio/public/kit-model.json
+```
+
+Keep kits 20000–20013 for development. Evaluate on kits 20086–20099 with the same render settings, in a separate directory.
+
+```sh
+python3 gen.py --out renders/holdout --start 20086 --kits 14 --views 1 --seed 512 --samples 8
+python3 tools/to_coco.py renders/holdout dataset/holdout --split 0 0 1
+(cd ../drumsight && node evaluation/kit-model.mjs ../drumsight-model/dataset/holdout)
+```
+
+The tracker copies the weights on the next build or dev start. Studio reads the exported JSON directly. Keep the label order and input dimensions in sync with Studio's `kit-model.js`. Evaluate with separate real sessions before relying on the results. The model only suggests instrument boxes. Hit detection runs separately.
 
 ## Blender data generation
 

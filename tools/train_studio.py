@@ -1,4 +1,4 @@
-"""Train the experimental Studio grid detector on Synthetic 100 using PyTorch."""
+"""Train the shared DrumSight kit detector on Blender COCO datasets using PyTorch."""
 import argparse
 import json
 from pathlib import Path
@@ -14,15 +14,22 @@ ROOT = Path(__file__).resolve().parents[1]
 DATA = ROOT / "datasets/synthetic-100-v1"
 
 
-def samples():
-    coco = json.loads((DATA / "train.json").read_text())
+def samples(dataset):
+    coco = json.loads((dataset / "train.json").read_text())
+    names = {entry["id"]: entry["name"] for entry in coco["categories"]}
+    required = ["kick_drum", "snare_drum", "rack_tom", "floor_tom", "hi_hat",
+                "ride_cymbal", "crash_cymbal"]
+    if any(names.get(i) != name for i, name in enumerate(required, start=1)):
+        raise ValueError(f"{dataset} must use the Blender instrument category IDs 1–7")
+    if not coco["images"]:
+        raise ValueError(f"No training images in {dataset}")
     images, targets = [], []
     for im in coco["images"]:
-        with Image.open(DATA / "images" / im["file_name"]) as image:
+        with Image.open(dataset / "images" / im["file_name"]) as image:
             images.append(np.array(image.convert("RGB").resize((128, 80), Image.Resampling.BILINEAR)))
         grid = torch.zeros(7, 5, 10, 16)
         for a in coco["annotations"]:
-            if a["image_id"] != im["id"] or a["category_id"] > 7:
+            if a["image_id"] != im["id"] or not 1 <= a["category_id"] <= 7:
                 continue
             x, y, w, h = a["bbox"]
             u = (x + w / 2) * 16 / im["width"]
@@ -54,16 +61,18 @@ def augment(x, y):
     return x, out
 
 
-def train(epochs):
+def train(epochs, datasets):
     torch.manual_seed(41)
     torch.set_num_threads(3)
-    images, targets = samples()
+    batches = [samples(d) for d in datasets]
+    images, targets = (torch.cat(tensors) for tensors in zip(*batches))
+    print(f"Training on {len(images)} images", flush=True)
     layers = []
-    for inputs, outputs, stride in [(3, 12, 2), (12, 20, 2), (20, 32, 2),
-                                    (32, 40, 1), (40, 40, 1)]:
+    for inputs, outputs, stride in [(3, 16, 2), (16, 24, 2), (24, 40, 2),
+                                    (40, 48, 1), (48, 48, 1), (48, 48, 1)]:
         layers.extend([nn.Conv2d(inputs, outputs, 3, stride, 1),
                        nn.BatchNorm2d(outputs), nn.ReLU()])
-    model = nn.Sequential(*layers, nn.Conv2d(40, 35, 1))
+    model = nn.Sequential(*layers, nn.Conv2d(48, 35, 1))
     optimizer = torch.optim.AdamW(model.parameters(), lr=.003)
     schedule = torch.optim.lr_scheduler.CosineAnnealingLR(optimizer, epochs)
     for epoch in range(epochs):
@@ -101,6 +110,11 @@ def train(epochs):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("output", type=Path)
-    parser.add_argument("--epochs", type=int, default=240)
+    parser.add_argument("--epochs", type=int, default=300)
+    parser.add_argument("--extra", type=Path, action="append", default=[],
+                        help="Additional training-only COCO directory with Blender category IDs")
     args = parser.parse_args()
-    args.output.write_text(json.dumps(train(args.epochs), separators=(",", ":")) + "\n")
+    if args.epochs < 1:
+        parser.error("--epochs must be positive")
+    model = train(args.epochs, [DATA, *args.extra])
+    args.output.write_text(json.dumps(model, separators=(",", ":")) + "\n")
