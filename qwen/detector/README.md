@@ -76,3 +76,40 @@ variants scored 74 correct from 85 predictions and 115 targets on development.
 The layout rule produced one additional match here. This is too little evidence
 to establish a reliable improvement. A wrong view or a different arrangement
 can make the adjustment worse. Leave the view unknown when unsure.
+
+## Optional serverless detector
+
+The [Python function](serverless/api/kit.py) runs the vision adapter with 4-bit
+linear weights. It is disabled by default. Install onnx==1.19.1 and
+onnxruntime==1.23.2 alongside the training dependencies. From this directory
+run the following using the full 100 extra renders in EXTRA.
+
+```sh
+python export_onnx.py "$BASE" serverless/runtime/drum.onnx
+python check_onnx.py serverless/runtime/drum.onnx "$EXTRA"
+python check_onnx.py serverless/runtime/drum.onnx "$EXTRA" --split test
+python serverless/test_api.py "$EXTRA/images/k20086_v0.jpg"
+```
+
+The generated file is 179,686,093 bytes and excluded from Git. The original
+0.60 threshold missed many instruments after conversion. The best mean F1
+on the 14 development kits was at 0.30. On the same 14 test kits used above,
+the converted model with layout adjustment found 57 of 114 targets in 92
+predictions (62.0% precision and 50.0% recall). The original detector was
+more precise. The test set has been inspected for both versions.
+
+Local CPU runs took about 1.4–2.2 seconds per image with roughly 390 MB peak
+resident memory. These measurements exclude Vercel startup and network time.
+Verify the full dependency bundle, function size limit, plan usage, deployment
+protection and spending controls before enabling. The lock limits concurrency
+within one process. It cannot cap spending across instances.
+
+For a separate Vercel project use serverless/ as root, with the generated
+runtime/drum.onnx present in the deployment input. Use Python 3.12. A Git
+checkout alone omits the model. Keep the public directory separate from
+runtime. Configure QWEN_PASSWORD as a unique long random ASCII secret (16+
+characters) and set QWEN_ENABLED=1 only after checking costs. Keep credentials
+out of source control. Use a trusted HTTPS origin for the app rewrite described
+in the DrumSight README. The API accepts one JPEG under 2 MB with longest
+edge at most 1920 px, plus optional view, lefty and mirror query parameters.
+Unauthenticated requests cannot run inference. No hosted deployment was tested.
