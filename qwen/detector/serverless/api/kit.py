@@ -1,5 +1,7 @@
 """Opt-in Vercel Python function for a single JPEG. No external inference."""
+import hashlib
 import hmac
+import tempfile
 import json
 import os
 from http.server import BaseHTTPRequestHandler
@@ -11,14 +13,31 @@ from urllib.parse import parse_qs, urlsplit
 from runtime.decode import VIEWS
 
 model_path = Path(__file__).resolve().parents[1] / "runtime" / "drum.onnx"
+parts = sorted(model_path.parent.glob("drum.[0-9][0-9][0-9]"))
 session = None
 lock = Lock()
+
+
+def weights():
+    # Multipart deployments keep the source files outside the public directory.
+    if model_path.is_file():
+        return model_path
+    digest = hashlib.sha256()
+    with tempfile.NamedTemporaryFile(suffix=".onnx", delete=False) as output:
+        for part in parts:
+            data = part.read_bytes()
+            digest.update(data)
+            output.write(data)
+    if digest.hexdigest() != "48acd5a8e127302d3467dfdc5dc8640f945efb4e8fab57b441c571fd74eb21d5":
+        Path(output.name).unlink()
+        raise ValueError("Unexpected INT4 model")
+    return Path(output.name)
 
 
 def password():
     value = os.getenv("QWEN_PASSWORD", "")
     if (os.getenv("QWEN_ENABLED") == "1" and len(value) >= 16 and
-            value.isascii() and model_path.is_file()):
+            value.isascii() and (model_path.is_file() or len(parts) == 17)):
         return value
     return None
 
@@ -64,7 +83,12 @@ class handler(BaseHTTPRequestHandler):
                 return self.reply(400, {"error": "Invalid JPEG or frame dimensions."})
             from runtime.inference import load, predict
             if session is None:
-                session = load(model_path)
+                path = weights()
+                try:
+                    session = load(path)
+                finally:
+                    if path != model_path:
+                        path.unlink()
             result = predict(session, image, view, params.get("lefty") == ["1"],
                              params.get("mirror") == ["1"])
         finally:

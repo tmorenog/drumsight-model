@@ -109,7 +109,36 @@ runtime/drum.onnx present in the deployment input. Use Python 3.12. A Git
 checkout alone omits the model. Keep the public directory separate from
 runtime. Configure QWEN_PASSWORD as a unique long random ASCII secret (16+
 characters) and set QWEN_ENABLED=1 only after checking costs. Keep credentials
-out of source control. Use a trusted HTTPS origin for the app rewrite described
+out of source control. Use a trusted HTTPS origin for the app proxy described
 in the DrumSight README. The API accepts one JPEG under 2 MB with longest
 edge at most 1920 px, plus optional view, lefty and mirror query parameters.
-Unauthenticated requests cannot run inference. No hosted deployment was tested.
+Unauthenticated requests cannot run inference. The deployed multipart variant verifies its 17 chunks against the original exported model digest before loading. For a new model use the single runtime/drum.onnx file or update both digest and chunk count. Recheck accuracy and the score threshold after every export.
+
+## Add labeled images
+
+Prepare a folder with images/ and COCO train.json. Use unique filename stems
+across all sources. Supply image id, file_name, width and height and pixel
+boxes [left, top, width, height]. Label all visible instruments consistently.
+Use these category names exactly.
+
+- kick_drum, snare_drum, rack_tom, floor_tom
+- hi_hat, ride_cymbal, crash_cymbal
+
+Set aside entire sessions from different cameras or drummers for evaluation.
+Do not pass them to --additional. Frame names alone cannot identify near
+duplicates. Keep the original 172 training images and 28 evaluation images
+in the original two datasets. From the repository root, set EXTRA to the
+100 extra Blender renders in COCO format and NEW to the additional training
+folder. Use a fresh cache to check for filename collisions before extraction.
+
+```sh
+python qwen/detector/features.py "$BASE" qwen_out/cache-v2 datasets/synthetic-100-v1 "$EXTRA" "$NEW"
+python qwen/detector/train.py qwen_out/cache-v2 "$EXTRA" qwen_out/v2.safetensors --additional "$NEW"
+python qwen/detector/evaluate.py qwen_out/cache-v2 "$EXTRA" --adapter qwen_out/v2.safetensors
+python qwen/detector/export_onnx.py "$BASE" qwen_out/v2.onnx --adapter qwen_out/v2.safetensors
+```
+
+Repeat --additional for more training folders. Training fits a fresh LoRA
+adapter and detection head with the base vision model frozen. It keeps the
+training features in memory. The included evaluator covers the synthetic
+split only. Check separate real sessions before replacing the deployed model.

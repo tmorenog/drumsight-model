@@ -11,7 +11,7 @@ from predict import DEFAULT
 
 
 class Frame(nn.Module):
-    def __init__(self, base):
+    def __init__(self, base, adapter):
         super().__init__()
         vision = load_vision(base).float()
         vision.config._attn_implementation = "eager"
@@ -24,7 +24,7 @@ class Frame(nn.Module):
         self.patch = vision.patch_embed
         self.blocks = vision.blocks
         self.detector = Detector()
-        self.detector.load_state_dict(load_file(DEFAULT))
+        self.detector.load_state_dict(load_file(adapter))
 
     def forward(self, pixels):
         x = self.patch(pixels) + self.position
@@ -49,13 +49,13 @@ def linear(g, x, weight, bias):
     return result if _is_none(bias) else g.op("Add", result, bias)
 
 
-def export(base, path):
+def export(base, path, adapter=DEFAULT):
     torch.set_num_threads(3)
     torch.onnx.register_custom_op_symbolic("aten::asinh", lambda g,x: g.op("Asinh",x), 18)
     # Preserve separate MatMul nodes for weight-only quantization.
     torch.onnx.register_custom_op_symbolic("aten::linear", linear, 18)
     with torch.no_grad():
-        torch.onnx.export(Frame(base).eval(), torch.zeros(H*W,1536), path,
+        torch.onnx.export(Frame(base, adapter).eval(), torch.zeros(H*W,1536), path,
                           input_names=["patches"], output_names=["predictions"],
                           dynamo=False, opset_version=18)
 
@@ -74,9 +74,10 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("base", type=Path)
     parser.add_argument("output", type=Path)
+    parser.add_argument("--adapter", type=Path, default=DEFAULT)
     args = parser.parse_args()
     from tempfile import TemporaryDirectory
     with TemporaryDirectory() as folder:
         path = Path(folder)/"float.onnx"
-        export(args.base, path)
+        export(args.base, path, args.adapter)
         quantize(path, args.output)
