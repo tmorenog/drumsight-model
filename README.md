@@ -1,7 +1,24 @@
-# drumsight-model — kit detector training for DrumSight
+# DrumSight detector data and training
 
-Builds the models used by the DrumSight web app.
-This repo is not part of the app: the app only receives the finished model file.
+| Goal | Start here |
+| --- | --- |
+| Inspect the labeled Blender images | [Synthetic 100](datasets/synthetic-100-v1/README.md) |
+| Generate new images and predicted boxes with Qwen | [Qwen pipeline](qwen/README.md) |
+| Train the small browser model for [Analysis Studio](https://github.com/tmorenog/drumsight/tree/main/studio) | [Training script](tools/train_studio.py) |
+| Prepare a separate MediaPipe detector for the tracker | [MediaPipe export](#using-it-in-drumsight) |
+
+## Small Studio model
+
+From this repository, install PyTorch, NumPy and Pillow in a Python environment. Run the following commands with the two repositories checked out side by side.
+
+```sh
+python3 tools/train_studio.py kit-model.json
+cp kit-model.json ../drumsight/studio/public/kit-model.json
+```
+
+The script trains a seven-class detector from scratch on the bundled Blender images. Studio reads the exported JSON directly. Keep the label order and input dimensions in sync with Studio's `kit-model.js`. Evaluate with separate real sessions before relying on the results. The model only suggests instrument boxes. Hit detection runs separately.
+
+## Blender data generation
 
 `gen.py` procedurally renders drum kits (with a mannequin drummer and sticks) in Blender and
 converts the renders into a COCO-format dataset for instrument segmentation, stick
@@ -12,14 +29,14 @@ drum-kit photos and **Qwen3-VL** detects the instruments, producing the same COC
 (boxes only — predicted, not ground truth). It needs a GPU; see `qwen/README.md` for the
 RunPod steps. Use whichever source fits; both feed `tools/overlay.py` and `tools/export_mediapipe.py`.
 
-## Requirements
+### Blender requirements
 - Python 3.11+ with `bpy` (Blender as a module; tested with 5.3), `numpy`, `OpenEXR`,
   `pycocotools`, `opencv-python`
 - `pip install -r requirements.txt` (run all commands from the repo root)
 - CPU rendering takes about 6 s per 640×360 image on 2 cores; a GPU is much faster
   (set `sc.cycles.device = "GPU"` in `setup_render`).
 
-## 1. Render
+### 1. Render
 ```
 python3 gen.py --out renders --kits 500 --views 4 --seed 1
 ```
@@ -31,7 +48,7 @@ long runs can be resumed. To run in parallel, give each process a different `--s
 Output per image: `img/<id>.jpg`, `raw/<id>.exr` (object-index pass = instance masks),
 `raw/<id>.json` (instances, 3D positions, stick keypoints, scene info).
 
-## 2. Convert to a dataset
+### 2. Convert to a dataset
 ```
 python3 tools/to_coco.py renders dataset
 ```
@@ -52,7 +69,7 @@ Extra annotation fields:
 - hi_hat: `hi_hat_state` (open / closed)
 - image: `camera` preset, `left_handed_layout`, `kit`
 
-## 3. Check labels
+### 3. Check labels
 ```
 python3 tools/overlay.py dataset train overlays 20
 ```

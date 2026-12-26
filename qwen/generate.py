@@ -121,8 +121,10 @@ def main():
         if made % 10 == 0:
             print(f"  {made} images ... (last {iid})", flush=True)
 
-    print(f"generated {made} new images into {img_dir}"
-          + (" [dry run: prompts/meta only]" if a.dry_run else ""))
+    if a.dry_run:
+        print(f"wrote {made} prompt records into {meta_dir} (dry run, no images)")
+    else:
+        print(f"generated {made} new images into {img_dir}")
 
 
 if __name__ == "__main__":

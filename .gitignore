@@ -6,3 +6,14 @@ overlays/
 exported/
 *.tflite
 __pycache__/
+
+# Local generation, model caches and virtual environments
+/qwen_out/
+/dataset_qwen/
+/hf/
+/.venv/
+.env
+.env.local
+*.pyc
+.DS_Store
+/kit-model.json

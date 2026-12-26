@@ -19,6 +19,14 @@ Always eyeball with `tools/overlay.py`, and use this as weak / pretraining data 
 measure the final detector on hand-labelled **real** frames (same rule as the
 Blender path).
 
+## Check prompts without a GPU
+
+```sh
+python3 qwen/generate.py --out qwen_out --kits 2 --dry-run
+```
+
+Inspect `qwen_out/meta/` for prompts. Count completed images under `qwen_out/img/`. The scripts prepare data only. The [Studio training script](../tools/train_studio.py) currently uses the bundled Blender set.
+
 ## Run it on RunPod
 
 Pick a GPU pod (A40 / A100 / L40S / 4090 — ~24 GB+ is comfortable for the 8B VL

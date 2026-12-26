@@ -13,7 +13,7 @@ set -euo pipefail
 REPO_URL="${REPO_URL:-https://github.com/tmorenog/drumsight-model}"
 REPO_DIR="${REPO_DIR:-$PWD}"                 # where the repo is / will be cloned
 WORK="${WORK:-/workspace/qwen_out}"          # scratch for img/ + meta/
-DATASET="${DATASET:-/workspace/dataset_qwen}"# output COCO dataset
+DATASET="${DATASET:-/workspace/dataset_qwen}" # output COCO dataset
 KITS="${KITS:-200}"                          # images to generate
 START="${START:-0}"                          # first id (for sharding)
 SEED="${SEED:-1}"
